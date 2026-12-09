@@ -74,6 +74,10 @@ Implicit named captures such as `{package}` resolve against the caller's scope, 
 
 The `anstream` feature is enabled by default. It routes the printing macros through [`anstream`](https://crates.io/crates/anstream), which strips escape codes when the output is not a terminal, honors `NO_COLOR`, `CLICOLOR`, and `CLICOLOR_FORCE`. CLML has not been tested with non-ANSI terminals such as legacy Windows consoles.
 
+The formatting macros (`cformat!`, `cformatdoc!`, `cstr!`) only return a string, so they always contain escape codes. To respect `NO_COLOR` when printing such a string, use the `c*print*!` macros, print it with `anstream::println!` instead of `std::println!`, or use `cformat_auto!` and `cformatdoc_auto!`.
+
+The `_auto` macros return a `String` and strip the escape codes when stdout would not show them: it is not a terminal, or `NO_COLOR` / `CLICOLOR` say so. `CLICOLOR_FORCE` keeps them. That makes `println!("{}", cformat_auto!(..))` behave like `cprintln!(..)`. The check always looks at stdout, because a string does not know where it will end up. A string written to stderr, a file, or compared in a test follows stdout's state. To override the detection in code, call `anstream::ColorChoice::write_global()`.
+
 Without `anstream`, the printing macros write to `std::io::stdout` or `std::io::stderr` and emit the escape codes verbatim. To opt out:
 
 ```toml

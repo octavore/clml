@@ -9,3 +9,6 @@ publish = false
 [dependencies]
 # Deliberately renamed: the macros must not rely on the dependency being called `clml`.
 mycolor = { package = "clml", path = "../..", features = ["doc"] }
+
+[features]
+anstream = ["mycolor/anstream"]

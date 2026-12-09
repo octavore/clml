@@ -40,4 +40,16 @@ mod tests {
             "\u{1b}[31mrenamed-dep\n    built\u{1b}[39m\n"
         );
     }
+
+    /// The `_auto` macros resolve their helper through `$crate` too.
+    #[cfg(feature = "anstream")]
+    #[test]
+    fn auto_macros_work_under_a_renamed_dependency() {
+        let target = "renamed-dep";
+
+        let s = mycolor::cformat_auto!("<red>{target}</red>");
+        assert!(s == "renamed-dep" || s == "\u{1b}[31mrenamed-dep\u{1b}[39m");
+        let s = mycolor::cformatdoc_auto!("<red>{target}</red>");
+        assert!(s == "renamed-dep" || s == "\u{1b}[31mrenamed-dep\u{1b}[39m");
+    }
 }

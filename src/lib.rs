@@ -53,8 +53,8 @@
 //! * Tags nest, e.g. `"<green>...<blue>...</blue>...</green>"`.
 //! * The output contains no redundant ANSI sequences.
 //! * Almost every tag has a short name, e.g. `"my <b>blue</> word"`.
-//! * Each macro accepts the same arguments as its `std` counterpart, including positional and
-//!   named arguments.
+//! * Each macro accepts the same arguments as its `std` counterpart, including positional and named
+//!   arguments.
 //! * Supports 16, 256, and 16M colors.
 //! * Reports errors at compile time, pointing into the format string.
 //! * The macros can be wrapped in your own `macro_rules!`.
@@ -206,6 +206,18 @@
 //! on legacy Windows consoles. CLML has not been tested with non-ANSI terminals such as legacy
 //! Windows consoles.
 //!
+//! The formatting macros ([`cformat!()`], [`cformatdoc!()`], [`cstr!()`]) only return a string, so
+//! they always contain escape codes. To respect `NO_COLOR` when printing such a string, use the
+//! `c*print*!` macros, print it with `anstream::println!` instead of `std::println!`, or use
+//! [`cformat_auto!()`] and [`cformatdoc_auto!()`].
+//!
+//! The `_auto` macros return a `String` and strip the escape codes when stdout would not show them:
+//! it is not a terminal, or `NO_COLOR` / `CLICOLOR` say so. `CLICOLOR_FORCE` keeps them. That makes
+//! `println!("{}", cformat_auto!(..))` behave like `cprintln!(..)`. The check always looks at
+//! stdout, because a string does not know where it will end up. A string written to stderr, a
+//! file, or compared in a test follows stdout's state. To override the detection in code, call
+//! `anstream::ColorChoice::write_global()`.
+//!
 //! Without it, the printing macros write to `std::io::stdout` or `std::io::stderr` and emit the
 //! escape codes verbatim. To opt out:
 //!
@@ -317,6 +329,32 @@ pub use clml_proc_macro::{cformat, cstr, cwrite, cwriteln, untagged};
 #[cfg(feature = "doc")]
 pub use clml_proc_macro::{cformatdoc, cwritedoc, cwritelndoc};
 
+/// The same as `cformat!()`, but strips the escape codes from the result when stdout would not
+/// show them.
+///
+/// Stdout does not show them if it is not a terminal, or if `NO_COLOR` or `CLICOLOR` say so.
+/// `CLICOLOR_FORCE` keeps them. The check always looks at stdout, whatever the string is later
+/// used for.
+#[cfg(feature = "anstream")]
+#[macro_export]
+macro_rules! cformat_auto {
+    ($($arg:tt)*) => {
+        $crate::__private::strip_unless_color($crate::cformat!($($arg)*))
+    };
+}
+
+/// The same as `cformatdoc!()`, but strips the escape codes from the result when stdout would not
+/// show them.
+///
+/// See [`cformat_auto!`].
+#[cfg(all(feature = "anstream", feature = "doc"))]
+#[macro_export]
+macro_rules! cformatdoc_auto {
+    ($($arg:tt)*) => {
+        $crate::__private::strip_unless_color($crate::cformatdoc!($($arg)*))
+    };
+}
+
 /// The same as `print!()`, but parses color tags.
 ///
 /// Writes through `anstream` when the `anstream` feature is enabled.
@@ -402,6 +440,21 @@ pub mod __private {
 
     #[cfg(feature = "anstream")]
     pub use anstream::{eprint, eprintln, print, println};
+
+    /// Strip the escape codes unless stdout would show them.
+    #[cfg(feature = "anstream")]
+    pub fn strip_unless_color(s: String) -> String {
+        strip_with(anstream::AutoStream::choice(&std::io::stdout()), s)
+    }
+
+    /// Strip the escape codes if `choice` is `Never`.
+    #[cfg(feature = "anstream")]
+    pub fn strip_with(choice: anstream::ColorChoice, s: String) -> String {
+        match choice {
+            anstream::ColorChoice::Never => anstream::adapter::strip_str(&s).to_string(),
+            _ => s,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -409,6 +462,32 @@ mod tests {
     use std::fmt::Write as _;
 
     use super::*;
+
+    #[cfg(feature = "anstream")]
+    #[test]
+    fn strip_with_follows_color_choice() {
+        use anstream::ColorChoice;
+
+        use crate::__private::strip_with;
+
+        let colored = cformat!("<red>{}</red>", "clml");
+        assert_eq!(strip_with(ColorChoice::Never, colored.clone()), "clml");
+        assert_eq!(strip_with(ColorChoice::Always, colored.clone()), colored);
+        assert_eq!(strip_with(ColorChoice::Auto, colored.clone()), colored);
+    }
+
+    #[cfg(feature = "anstream")]
+    #[test]
+    fn auto_macros_compile_and_format() {
+        let name = "clml";
+        let s = cformat_auto!("<red>{name}</red>");
+        assert!(s == "clml" || s == "\u{1b}[31mclml\u{1b}[39m");
+        #[cfg(feature = "doc")]
+        {
+            let s = cformatdoc_auto!("<red>{name}</red>");
+            assert!(s == "clml" || s == "\u{1b}[31mclml\u{1b}[39m");
+        }
+    }
 
     #[test]
     fn format_no_arg() {
