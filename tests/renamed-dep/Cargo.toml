@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[lints.cargo]
+# `mycolor` is only used by the tests.
+unused_dependencies = "allow"
+
 [dependencies]
 # Deliberately renamed: the macros must not rely on the dependency being called `clml`.
 mycolor = { package = "clml", path = "../..", features = ["doc"] }
