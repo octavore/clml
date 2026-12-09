@@ -81,7 +81,7 @@ The `_auto` macros return a `String` and strip the escape codes when stdout woul
 Without `anstream`, the printing macros write to `std::io::stdout` or `std::io::stderr` and emit the escape codes verbatim. To opt out:
 
 ```toml
-clml = { version = "0.3", default-features = false }
+clml = { version = "0.4", default-features = false }
 ```
 
 ```console
@@ -111,7 +111,7 @@ cprintlndoc!(
 To opt out, disable default features and re-add `anstream` if you want it:
 
 ```toml
-clml = { version = "0.3", default-features = false, features = ["anstream"] }
+clml = { version = "0.4", default-features = false, features = ["anstream"] }
 ```
 
 ## License
